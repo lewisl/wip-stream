@@ -47,7 +47,12 @@ are allowed for inspection. Fetch every remote branch, read the server default,
 classify all histories, and fingerprint files, index, configuration, and editor
 state. Copied initialization markers never bypass this inspection.
 
-Then choose authority for **all ordinary branches**:
+For a new project, a successful `ls-remote` with no advertised refs allows
+first publication from the current committed branch. Offer to publish all
+ordinary branches or cancel. Recheck emptiness after approval, then use
+an atomic push with a lease requiring each branch to be absent.
+
+With a populated remote, choose authority for **all ordinary branches**:
 
 - **Local work:** save documents after approval; refresh the preview if that
   changes state. Stage and checkpoint changes with commit hooks. If histories

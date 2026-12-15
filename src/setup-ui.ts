@@ -18,7 +18,11 @@ interface AuthorityItem extends vscode.QuickPickItem {
 }
 
 function appendInspection(output: vscode.OutputChannel, inspection: SetupInspection): void {
-    output.appendLine(`Setup preview: remote=${inspection.remote} default=${inspection.remoteDefaultBranch} checkout=${inspection.local.checkout ?? "detached"}`);
+    if (inspection.remoteTips.length === 0) {
+        output.appendLine(`Remote “${inspection.remote}” is empty. Proposed initial branch: “${inspection.remoteDefaultBranch}”.`);
+    } else {
+        output.appendLine(`Setup preview: remote=${inspection.remote} default=${inspection.remoteDefaultBranch} checkout=${inspection.local.checkout ?? "detached"}`);
+    }
     output.appendLine("Synchronization covers all ordinary branches, not only the checked-out branch:");
     for (const branch of inspection.branches) {
         output.appendLine(`  ${branch.name}: ${branch.relation}`);
@@ -92,6 +96,22 @@ async function chooseRemoteBackup(repo: GitRepository, inspection: SetupInspecti
 }
 
 async function chooseAuthority(repo: GitRepository, inspection: SetupInspection, signal: AbortSignal): Promise<SetupChoice> {
+    if (inspection.remoteTips.length === 0) {
+        const choices: AuthorityItem[] = [
+            {
+                label: "Publish this machine’s work",
+                detail: `Save editor documents, commit any changes, and publish all ordinary branches. Keep “${inspection.remoteDefaultBranch}” checked out.`,
+                choiceKind: "local-work",
+            },
+            { label: "Cancel", choiceKind: "cancel" },
+        ];
+        const selected = await vscode.window.showQuickPick(choices, {
+            title: `Initialize Repository: “${inspection.remote}” is empty`,
+            placeHolder: "Review the branches in WipStream Output before publishing.",
+            ignoreFocusOut: true,
+        });
+        return selected?.choiceKind === "local-work" && !signal.aborted ? { kind: "local-work" } : { kind: "cancel" };
+    }
     const choices: AuthorityItem[] = [
         {
             label: "Use the remote’s version",

@@ -5,6 +5,7 @@ import {
   BranchInventoryEntry,
   getBranchParent,
   inspectBranchInventory,
+  ReadRepositoryConfiguration,
   readRepositoryConfiguration,
   resolveRemoteTrackingDefaultBranch,
   snapshotRemoteTrackingTips,
@@ -280,6 +281,58 @@ export async function initializationRemoteHead(
     before: await repo.symbolicRef(`refs/remotes/${remote}/HEAD`) ?? null,
     after: repo.remoteTrackingRef(remote, branch),
   };
+}
+
+/** Inspect the server before either initialization path plans any publication. */
+export async function fetchInitializationBranches(
+  repo: GitRepository,
+  remote: string,
+  configuration: ReadRepositoryConfiguration
+) {
+  const previousTips = await snapshotRemoteTrackingTips(repo, remote);
+  await repo.fetchAllBranches(remote);
+  const remoteTips = await snapshotRemoteTrackingTips(repo, remote);
+
+  // Never reinterpret the disappearance of previously tracked branches as a new project.
+  if (configuration.kind === "uninitialized" && !previousTips.size && !remoteTips.size && await repo.isRemoteEmpty(remote)) {
+    const branch = await repo.currentBranch();
+    if (!branch) return fail("DETACHED_HEAD", "Check out an ordinary branch before publishing a new project.");
+    if (!await repo.branchExists(branch)) return fail("INITIAL_COMMIT_REQUIRED", "Make the first local commit before initializing an empty remote.");
+    return { previousTips, remoteTips, remoteDefaultBranch: branch };
+  }
+
+  const remoteDefaultBranch = await repo.readRemoteDefaultBranch(remote);
+  if (!remoteTips.has(remoteDefaultBranch)) {
+    return fail("REMOTE_DEFAULT_MISSING", `Remote default branch “${remoteDefaultBranch}” has no fetched commit.`);
+  }
+  return { previousTips, remoteTips, remoteDefaultBranch };
+}
+
+export async function prepareInitialization(
+  repo: GitRepository,
+  remote: string,
+  remoteDefaultBranch: string,
+  fetchedRemoteTips: ReadonlyMap<string, string>,
+  inventory: readonly BranchInventoryEntry[]
+) {
+  if (fetchedRemoteTips.size === 0) {
+    // Probe the same create-only leases as the recorded push. There is no remote tip yet.
+    const updates = remoteUpdates(inventory, repo);
+    if (!updates.some(update => update.ref === repo.localRef(remoteDefaultBranch))) {
+      return fail("SETUP_STATE_CHANGED", "The initial branch changed. Run Initialize Repository again.");
+    }
+    await repo.pushRefsAtomic(remote, updates, true);
+  } else {
+    const defaultTip = fetchedRemoteTips.get(remoteDefaultBranch);
+    if (!defaultTip) return fail("REMOTE_DEFAULT_MISSING", "The remote default branch disappeared. Run Initialize Repository again.");
+    await repo.verifyAtomicPushSupport(remote, repo.localRef(remoteDefaultBranch), defaultTip);
+  }
+  const synchronizedBranches = inventory
+    .filter(branch => branch.fetchedRemoteTip || branch.relation === "local-only")
+    .map(branch => branch.name);
+  const configurationChanges = await initializationConfigurationChanges(repo, remote, synchronizedBranches);
+  const remoteHead = await initializationRemoteHead(repo, remote, remoteDefaultBranch);
+  return { configurationChanges, remoteHead };
 }
 
 async function requireUnchangedReconciliationCheckout(
@@ -569,11 +622,9 @@ async function initializeRepositoryUnlocked(
     return fail("DETACHED_HEAD", "Check out an ordinary branch before Initialize Repository.");
   }
 
-  const previousRemoteTips = await snapshotRemoteTrackingTips(repo, remote);
-  await repo.fetchAllBranches(remote);
-  const remoteDefaultBranch = await repo.readRemoteDefaultBranch(remote);
-  const fetchedRemoteTips = await snapshotRemoteTrackingTips(repo, remote);
-  const inventory = await inspectBranchInventory(repo, remote, previousRemoteTips);
+  const { previousTips, remoteTips: fetchedRemoteTips, remoteDefaultBranch } =
+    await fetchInitializationBranches(repo, remote, configuration);
+  const inventory = await inspectBranchInventory(repo, remote, previousTips);
   const unsafe = initializeUnsafeBranches(inventory);
   if (unsafe.length) {
     return fail(
@@ -583,17 +634,8 @@ async function initializeRepositoryUnlocked(
     );
   }
 
-  const defaultTip = fetchedRemoteTips.get(remoteDefaultBranch);
-  if (!defaultTip) {
-    return fail("REMOTE_DEFAULT_MISSING", `Remote default branch “${remoteDefaultBranch}” has no fetched tip.`);
-  }
-  await repo.verifyAtomicPushSupport(remote, repo.localRef(remoteDefaultBranch), defaultTip);
-  const synchronizedBranches = [...new Set([
-    ...fetchedRemoteTips.keys(),
-    ...inventory.filter((branch) => branch.relation === "local-only").map((branch) => branch.name),
-  ])].sort();
-  const configurationChanges = await initializationConfigurationChanges(repo, remote, synchronizedBranches);
-  const remoteHead = await initializationRemoteHead(repo, remote, remoteDefaultBranch);
+  const { configurationChanges, remoteHead } =
+    await prepareInitialization(repo, remote, remoteDefaultBranch, fetchedRemoteTips, inventory);
   return applyBidirectionalReconciliation(repo, {
     command: "Initialize Repository",
     remote,

@@ -28,13 +28,12 @@ async function withFixture(action, options = {}) {
   try {
     const remote = path.join(root, "remote.git");
     const seed = path.join(root, "seed");
-    git(root, ["init", "--bare", remote]);
+    git(root, ["init", "--bare", "-b", "main", remote]);
     git(root, ["init", "-b", "main", seed]);
     identity(seed);
     commitFile(seed, options.initialFile || "main.txt", options.initialContents || "baseline\n", "Initial commit");
     git(seed, ["remote", "add", "origin", remote]);
-    git(seed, ["push", "-u", "origin", "main"]);
-    git(remote, ["symbolic-ref", "HEAD", "refs/heads/main"]);
+    if (!options.emptyRemote) git(seed, ["push", "-u", "origin", "main"]);
     const clone = async (name) => {
       const directory = path.join(root, name);
       git(root, ["clone", remote, directory]);

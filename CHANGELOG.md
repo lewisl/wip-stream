@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.10
+
+- **Initialize Repository** now lets you publish a new local project to an
+  empty remote. After your first local commit, choose **Publish this machine’s
+  work**. WipStream publishes all ordinary branches, configures upstream
+  tracking, and sets the local remote HEAD. No manual first push is needed.
+- A remote that already contains branches still needs a valid default branch.
+  WipStream checks for concurrent changes before publishing.
+
 ## 0.2.8
 
 Improve startup of wip-stream when initializing in an existing local clone of its existing remote:

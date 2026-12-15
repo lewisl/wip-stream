@@ -1,6 +1,6 @@
 # Test verification
 
-`npm test` compiles TypeScript and runs 25 ordinary Node scripts sequentially.
+`npm test` compiles TypeScript and runs 26 ordinary Node scripts sequentially.
 The workflow fixtures use real Git, a local bare remote, and ordinary temporary
 clones. Tests do not create Git worktrees or need a network service.
 
@@ -12,6 +12,8 @@ remote results are checked directly in the bare remote or another clone.
 
 ## Additional review coverage
 
+- `empty-remote.test.js` covers first publication, tracking, subsequent Get
+  and Save, cancellation, invalid remote defaults, and competing first pushes.
 - `public-command-sequences.test.js`: both public setup choices without
   `origin/HEAD`, uninterrupted everyday command sequences, and Undo of a
   public local-work setup checkpoint.

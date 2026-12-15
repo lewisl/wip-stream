@@ -12,14 +12,21 @@ WipStream does not prohibit committing directly on `main`.
 
 1. Install the WipStream `.vsix` using **Extensions: Install from VSIX...** in
    VS Code. Reload the window if prompted. WipStream is not on the Marketplace.
-2. Open a normal, complete Git clone with a configured remote, usually `origin`.
+2. Open a complete Git repository with a configured remote, usually `origin`.
 3. Run **WipStream: Initialize Repository** in each clone. Local changes and
    existing commits are allowed; choose which work to keep as described below.
-   Successful setup checks out the remote default branch.
+   For an existing project, setup checks out the remote default branch.
 4. Use **Start Branch** for new work, or select an existing work branch using
    VS Code's Git branch picker, Fork, or Git itself.
 
-The remote must identify a default branch. Publishing through WipStream also
+**Starting a new project with an empty remote?** Make your first local commit
+on the branch you want to publish, usually `main`. Run **Initialize Repository**
+and choose **Publish this machine’s work**. WipStream commits any pending
+changes, publishes all ordinary branches, and sets up tracking. Your current
+branch stays checked out. You can use **Commit and Save** and **Get from Remote**
+immediately.
+
+A populated remote must identify a default branch. Publishing through WipStream
 requires atomic pushes and permission to create, update, and delete branches.
 Separate ordinary clones are supported; linked Git worktrees and shallow clones
 are not.
@@ -319,7 +326,7 @@ npm run package
 
 Packaging does not install or publish anything. When ready, install the packaged
 file with **Extensions: Install from VSIX...**, or explicitly run
-`code --install-extension dist/lewisl.wipstream-0.2.9.vsix --force`. Install the
+`code --install-extension dist/lewisl.wipstream-0.2.10.vsix --force`. Install the
 same version on each computer used for the workflow.
 
 `npm test` uses disposable local remotes and ordinary clones without contacting

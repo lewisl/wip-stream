@@ -23,6 +23,7 @@ function inspection(requiresChoice = true) {
     repositoryRoot: repo.root,
     remote: "origin",
     remoteDefaultBranch: "main",
+    remoteTips: [{ name: "main", tip: "same" }],
     requiresChoice,
     local: {
       checkout: requiresChoice ? "feature" : "main",
@@ -179,6 +180,16 @@ function assertNoSetupSuccess() {
 }
 
 async function testChoices() {
+  const empty = { ...inspection(false), remoteTips: [], branches: [{ name: "main", relation: "local-only" }], requiresChoice: true };
+  reset({ inspections: [empty], quick: ["Publish this machine’s work"] });
+  await runSetup();
+  assert.deepEqual(scenario.dialogs[0].items.map(item => item.choiceKind), ["local-work", "cancel"]);
+  assert.match(scenario.dialogs[0].options.title, /origin.*empty/);
+  assert.equal(scenario.executions[0].choice.kind, "local-work");
+  reset({ inspections: [empty], quick: ["Cancel"] });
+  await runSetup();
+  assert.deepEqual(scenario.events, ["inspect"]);
+
   reset({ quick: [labels.local], results: [completed({ checkpointCreated: true, publishedBranches: ["feature"] })] });
   await runSetup();
   assert.deepEqual(scenario.events, ["inspect", "execute", "save-documents"]);

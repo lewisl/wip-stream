@@ -11,6 +11,7 @@ const suites = [
   { file: "receipt-reader" },
   { file: "get-from-remote" },
   { file: "initialize-repository" },
+  { file: "empty-remote" },
   { file: "commit-and-save", posix: "executable shell hooks" },
   { file: "setup-inspection", posix: "executable shell hooks" },
   { file: "setup-workflow", posix: "executable shell hooks" },

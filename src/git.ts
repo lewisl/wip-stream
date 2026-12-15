@@ -536,6 +536,11 @@ export class GitRepository {
     ]);
   }
 
+  public async isRemoteEmpty(remote: string): Promise<boolean> {
+    // A HEAD-only query also returns nothing for a populated remote with a broken default.
+    return (await this.runNetwork(["ls-remote", remote])) === "";
+  }
+
   public async readRemoteDefaultBranch(remote: string): Promise<string> {
     const output = await this.runNetwork(["ls-remote", "--symref", remote, "HEAD"]);
     const branch = /^ref: refs\/heads\/(.+)\tHEAD$/m.exec(output)?.[1];

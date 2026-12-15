@@ -149,7 +149,11 @@ initialization markers. The command ID is unchanged. Default keyboard chords are
    Preflight permits dirty ordinary files but refuses unsupported layouts,
    active Git operations, conflicts, and incomplete WipStream operations.
 2. Snapshot remote-tracking tips, fetch all branches, and read the server's
-   actual default branch. Classify every branch, including remote deletions.
+   actual default branch. For an uninitialized project with no remote-tracking
+   tips before or after fetch, check the full `ls-remote` result. Only a
+   successful query with no advertised refs allows the checked-out branch
+   with a local commit to serve as the proposed initial branch. Classify every
+   branch, including remote deletions.
 3. Record the checkout, HEAD, all ordinary local tips, status without optional
    index refresh, a semantic index signature (entries and relevant flags), a
    fingerprint of tracked and non-ignored untracked working files, local
@@ -157,8 +161,10 @@ initialization markers. The command ID is unchanged. Default keyboard chords are
    and ignored build output do not invalidate local-work approval. Backup and
    remote replacement independently snapshot the complete preservation scope,
    including ignored files, before replacing anything.
-4. Present the three authority choices plus Cancel when work differs. A clean
-   matching clone finishes configuration without an unnecessary decision.
+4. For an empty remote, offer **Publish this machine’s work** and **Cancel**.
+   For a populated remote, present the three authority choices plus Cancel
+   when work differs. A clean matching clone finishes configuration without
+   an unnecessary decision.
 5. Remote authority adds backup/discard/cancel dialogs. A backup folder picker
    starts at the project's parent; discard requires a second explicit modal
    confirmation. The preview explains all-branch and working-file effects.
@@ -179,9 +185,12 @@ never carries forward old discard approval. Dirty submodules block execution.
    return `reconciliation-required`, identifying branches, retaining the
    checkpoint, and publishing nothing on any branch.
 3. Otherwise prove atomic push support, build full fetch/tracking/initialized
-   configuration, and run shared bidirectional reconciliation. Recheck local
-   and editor state before publication and before local replacement.
-4. Finish on the remote default branch with verified parity and configuration.
+   configuration, and run shared bidirectional reconciliation. First publication
+   rechecks that the remote is empty and dry-runs the proposed branch creations.
+   The recorded atomic push expects each destination branch to be absent.
+   Recheck local and editor state before publication and before local replacement.
+4. Finish on the remote default branch or stay on the proposed initial branch
+   for first publication. Verify parity, local remote HEAD, and configuration.
    Return `completed`, `checkpointCreated`, `published: true`,
    `publishedBranches`, the operation ID, checkout, and branch-effect arrays.
 
@@ -362,7 +371,7 @@ On a handled synchronization failure, `published` is `false`, `handoff` is `"do-
 | Fetch before ordinary ref mutation | Yes | Yes | Yes |
 | Publish local-ahead/local-only branches | Local-work path only; never remote adoption | No | Yes |
 | Apply remote-ahead/remote-only branches locally | Yes | Yes | Yes |
-| Target checkout | Remote default | Preserve current unless safely deleted | Preserve current unless safely deleted |
+| Target checkout | Remote default or current branch on first publication | Preserve current unless safely deleted | Preserve current unless safely deleted |
 | Operation plan written | Local work: after checkpoint; remote adoption: after verified backup/confirmed discard | Before local mutations, even for no-op parity | Before shared reconciliation mutations, after optional checkpoint |
 | Parent advisories returned | No | Yes | Yes on success |
 | Successful return contract | `SetupResult` with `kind: "completed"` | `GetFromRemoteResult` | `CommitAndSaveResult` with complete handoff |
